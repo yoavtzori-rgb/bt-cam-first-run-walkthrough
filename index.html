@@ -289,13 +289,13 @@ h2 { font-size: 33px; }
   .device {border:4px solid #242a27;border-radius:28px}
 }
 
-.device:is([data-page=offer],[data-page=repeat]) {
+.device:is([data-page=offer],[data-page=individual],[data-page=repeat]) {
   --phone-bg:#111213;
   --phone-panel:#191b1c;
   --phone-border:#414346;
   --phone-amber:#ffad12;
 }
-.device:is([data-page=offer],[data-page=repeat]) .toolbar {display:none}
+.device:is([data-page=offer],[data-page=individual],[data-page=repeat]) .toolbar {display:none}
 .paywall-layout {
   display:flex;
   flex-direction:column;
@@ -365,6 +365,25 @@ h2 { font-size: 33px; }
 .paywall-secondary:hover {background:var(--phone-panel)}
 .paywall-trial-copy,.paywall-renewal {text-align:center;color:var(--dim);font-size:12px;margin:6px 0 0}
 .paywall-content h3 {font-size:16px;margin:0 0 8px}
+.paywall-brand-picker {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+  margin-bottom:8px;
+  font-size:13px;
+  font-weight:650;
+}
+.paywall-brand-picker select {
+  min-width:0;
+  max-width:62%;
+  min-height:34px;
+  padding:4px 8px;
+  border:1px solid var(--phone-border);
+  border-radius:8px;
+  background:var(--phone-panel);
+  color:inherit;
+}
 .paywall-products {display:grid;gap:7px}
 .paywall-product {
   display:grid;
@@ -425,7 +444,7 @@ h2 { font-size: 33px; }
   color-scheme:dark;
 }
 .device .toolbar,
-.device:is([data-page=offer],[data-page=repeat],[data-page=remote]) {
+.device:is([data-page=offer],[data-page=individual],[data-page=repeat],[data-page=remote]) {
   background:var(--phone-bg);
   color:var(--phone-text);
 }
@@ -660,8 +679,9 @@ const screen = document.querySelector('#screen');
 const phases = ['Consent', 'Onboarding', 'Account', 'Choose brands', 'First offer', 'Pair a camera', 'After pairing', 'Use the remote', 'Manage Cameras'];
 const phaseOf = {
   terms: 0, tracking: 0, intro: 1, groupShot: 1, account: 2, brands: 3,
-  offer: 4, pairChoice: 5, pair: 5, bluetooth: 5, search: 5, connected: 5, failed: 5, repeat: 6, remote: 7, discovered: 7, drawer: 7, manage: 8
+  offer: 4, individual: 4, pairChoice: 5, pair: 5, bluetooth: 5, search: 5, connected: 5, failed: 5, repeat: 6, remote: 7, discovered: 7, drawer: 7, manage: 8
 };
+const offerPages = ['offer','individual','repeat'];
 const allCameras = 'All Cameras';
 const brandPrices = {monthly:'€4.99', lifetime:'€24.99'};
 const allCamerasPrices = {monthly:'€19.99', lifetime:'€79.99'};
@@ -671,7 +691,7 @@ function initial() {
     page:'terms', agreed:false, tracking:'', account:'', bluetooth:'',
     cameras:[], brands:[], pairChoices:[], pairBrand:'', model:'', cameraId:'',
     captureCount:0, notice:'', termsOpen:false, selectedPlan:'monthly',
-    trialStatus:'eligible', purchases:[], allCamerasDeclined:false, feedback:''
+    trialStatus:'eligible', purchases:[], allCamerasDeclined:false, individualBrand:'', feedback:''
   };
 }
 let state = initial();
@@ -690,6 +710,7 @@ function body(content) { return '<div class="screen-body">'+content+'</div>'; }
 function photoHero() { return '<img class="hero" alt="Photographer with a camera on a tripod" src="'+catalog.hero+'">'; }
 function firstOffer() { return state.brands.length > 1 ? allCameras : state.brands[0]; }
 function offerName() {
+  if (state.page==='individual') return state.individualBrand;
   const addingBrandToPaidPlan = state.cameras.length>1 && state.purchases.length>0;
   const needsBrandOffer = addingBrandToPaidPlan || state.allCamerasDeclined || !state.brands.includes(state.pairBrand);
   return state.page==='repeat' && needsBrandOffer ? state.pairBrand : firstOffer();
@@ -699,6 +720,9 @@ function paidCoverage(brand) {
 }
 function hasAccess(brand) {
   return state.trialStatus==='active' || paidCoverage(brand);
+}
+function individualBrands() {
+  return state.brands.filter(brand => !paidCoverage(brand));
 }
 function showFirstOffer() {
   if (!state.brands.length) return;
@@ -785,6 +809,15 @@ function priceNote() {
     '</p></div></details>';
 }
 
+function offerPlanHeading(name) {
+  if (state.page!=='individual') return '<h3>'+escapeHtml(name)+' access</h3>';
+  const options = individualBrands().map(brand =>
+    '<option'+(brand===name?' selected':'')+'>'+escapeHtml(brand)+'</option>'
+  ).join('');
+  return '<div class="paywall-brand-picker"><label for="offer-brand">Camera brand</label>'+
+    '<select id="offer-brand">'+options+'</select></div>';
+}
+
 function offerScreen() {
   const name = offerName();
   const coversAll = name===allCameras;
@@ -818,7 +851,7 @@ function offerScreen() {
     '<div class="paywall-hero"><img src="'+image+'" alt="Camera equipment"></div>'+logos+
     '<div class="paywall-content"><h2>'+(coversAll?'One remote for your whole camera kit.':'Your '+escapeHtml(name)+' remote.')+'</h2>'+
     offerNote+'<ul class="paywall-benefits">'+benefits.map(benefit=>'<li>'+escapeHtml(benefit)+'</li>').join('')+'</ul>'+
-    '<h3 id="offer-plans">'+escapeHtml(name)+' access</h3><div class="paywall-products" role="radiogroup" aria-labelledby="offer-plans">'+options+'</div>'+
+    offerPlanHeading(name)+'<div class="paywall-products" role="radiogroup" aria-label="'+escapeHtml(name)+' plans">'+options+'</div>'+
     '<p class="paywall-renewal">'+billingNote(selected)+'</p>'+
     '<div class="paywall-actions">'+trial+
     btn(purchaseLabel(selected),'purchase',showsTrial?'paywall-buy paywall-secondary':'paywall-buy paywall-cta')+
@@ -970,7 +1003,7 @@ function canPreviewStep(page) {
 function previewStep(page) {
   if (!canPreviewStep(page)) return;
   if (page==='offer') return showFirstOffer();
-  if (page==='pair') return state.page==='offer' ? dismissOffer() : enterPairing();
+  if (page==='pair') return offerPages.includes(state.page) && state.page!=='repeat' ? dismissOffer() : enterPairing();
   if (page==='repeat') return afterPairing();
   if (page==='remote' && state.page==='repeat') return dismissOffer();
   navigate(page);
@@ -988,7 +1021,7 @@ function updateFlowReview(current) {
     const label = brands.join(' + ');
     if (state.trialStatus==='active') summary = label+' · Active trial';
     else if (brands.every(paidCoverage)) summary = label+' · Access already covered';
-    else summary = label+' → '+(brands.length>1 ? allCameras : brands[0])+' paywall';
+    else summary = label+' → '+(offerPages.includes(state.page) ? offerName() : firstOffer())+' paywall';
   }
   document.querySelector('#flow-path-summary').textContent = summary;
   const outcome = document.querySelector('#flow-outcome');
@@ -1011,7 +1044,7 @@ const onboardingLabel = document.querySelector('#onboarding-step');
 
 function render(focus=false) {
   const pages = {terms:termsScreen,tracking:trackingScreen,intro:introScreen,groupShot:groupShotScreen,
-    account:accountScreen,brands:brandsScreen,offer:offerScreen,pairChoice:pairChoiceScreen,pair:pairingScreen,
+    account:accountScreen,brands:brandsScreen,offer:offerScreen,individual:offerScreen,pairChoice:pairChoiceScreen,pair:pairingScreen,
     bluetooth:bluetoothScreen,search:()=>pairingStatus(false),connected:()=>pairingStatus(true),failed:failedScreen,remote:remoteScreen,discovered:cameraListScreen,drawer:drawerScreen,manage:cameraListScreen,repeat:offerScreen};
   document.querySelector('.device').dataset.page = state.page;
   const onMain = state.page==='discovered';
@@ -1038,7 +1071,7 @@ function render(focus=false) {
     (i+1)+'</i>'+p+'</li>').join('');
   const rows = [['Brands',state.brands.join(', ') || 'None selected'],['Free trial',trialLabels[state.trialStatus]]];
   if (state.purchases.length) rows.push(['Purchased access',state.purchases.join(', ')]);
-  if (state.page==='offer' || state.page==='repeat') rows.push(['Matching offer',offerName()]);
+  if (offerPages.includes(state.page)) rows.push(['Matching offer',offerName()]);
   document.querySelector('#offer-review').innerHTML=state.brands.length?priceNote():'';
   if(state.tracking) rows.push(['Tracking',state.tracking === 'allowed'?'Allowed':'Declined']);
   if(state.account) rows.push(['Account',state.account]);
@@ -1056,12 +1089,24 @@ function render(focus=false) {
 }
 function finishOffer() {
   if(state.page==='repeat') navigate('remote');
+  else if (state.page==='individual') {
+    choosePairBrand(state.individualBrand);
+    navigate('pair');
+  }
   else enterPairing();
 }
 function dismissOffer() {
-  if (!['offer','repeat'].includes(state.page)) return;
-  if (state.page==='offer' && offerName()===allCameras) state.allCamerasDeclined = true;
-  finishOffer();
+  if (!offerPages.includes(state.page)) return;
+  if (state.page==='offer' && offerName()===allCameras) {
+    const [brand] = individualBrands();
+    state.allCamerasDeclined = true;
+    if (brand) {
+      state.individualBrand = brand;
+      return navigate('individual');
+    }
+  }
+  if (state.page==='repeat') return navigate('remote');
+  enterPairing();
 }
 function endTrial() {
   if (state.trialStatus!=='active') return;
@@ -1100,13 +1145,13 @@ function act(action,value) {
       showFirstOffer();
       break;
     case 'start-trial':
-      if (!['offer','repeat'].includes(state.page) || !trialAvailable()) break;
+      if (!offerPages.includes(state.page) || !trialAvailable()) break;
       state.trialStatus = 'active';
       finishOffer();
       break;
     case 'end-trial': endTrial(); break;
     case 'purchase': {
-      if (!['offer','repeat'].includes(state.page)) break;
+      if (!offerPages.includes(state.page)) break;
       if (!paidOptions().some(option => option.id===state.selectedPlan)) break;
       state.purchases.push(offerName());
       finishOffer();
@@ -1161,6 +1206,13 @@ document.addEventListener('click',event=>{
   act(button.dataset.action, button.dataset.value);
 });
 screen.addEventListener('change',event=>{
+  if (event.target.id==='offer-brand' && state.page==='individual') {
+    if (!individualBrands().includes(event.target.value)) return;
+    state.individualBrand = event.target.value;
+    render();
+    screen.querySelector('#offer-brand').focus({preventScroll:true});
+    return;
+  }
   if (!event.target.matches('input[name="offer-plan"]')) return;
   const selected = paidOptions().find(plan => plan.id===event.target.value);
   if (!selected) return;
