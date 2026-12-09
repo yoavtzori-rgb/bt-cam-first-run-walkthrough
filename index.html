@@ -254,6 +254,25 @@ h2 { font-size: 33px; }
 #flow-steps button:hover:not(:disabled) {border-color:var(--green)}
 #flow-steps button[aria-current=step] {background:var(--ink);color:white;border-color:var(--ink)}
 #flow-steps button[aria-current=step]::before {background:#ffffff28;color:white}
+.flow-note {
+  margin-top:14px;
+  padding:13px 15px;
+  border:1px solid #c5d8ce;
+  border-radius:12px;
+  background:#e8f1eb;
+  color:#1d392d;
+}
+.flow-note h2 {
+  margin:0 0 4px;
+  font-size:14px;
+  line-height:1.3;
+}
+.flow-note p {
+  margin:0;
+  font-size:13px;
+  line-height:1.45;
+  overflow-wrap:anywhere;
+}
 .stage {grid-area:phone;position:sticky;top:16px}
 .stage .device {height:min(844px,calc(100dvh - 76px))}
 .review-tools {
@@ -668,6 +687,10 @@ h2 { font-size: 33px; }
       <li><button data-action="preview-step" data-value="manage">Manage Cameras</button></li>
     </ol>
   </nav>
+  <section class="flow-note" aria-live="polite" aria-atomic="true" aria-labelledby="flow-note-title">
+    <h2 id="flow-note-title"></h2>
+    <p id="flow-note-copy"></p>
+  </section>
   <button class="link" data-action="end-trial" hidden>Simulate trial ending</button>
 </aside>
 <dialog id="review-dialog" class="review" aria-label="Walkthrough review"><div class="sheet-head"><b>Walkthrough review</b><button id="review-close">Done</button></div><p class="eyebrow">FIRST RUN WALKTHROUGH</p><h1>Onboarding and<br>the first offer</h1>
@@ -1002,6 +1025,8 @@ screen.addEventListener('pointerup',event=>{
 });
 
 const flowSteps = [...document.querySelectorAll('#flow-steps button')];
+const flowNoteTitle = document.querySelector('#flow-note-title');
+const flowNoteCopy = document.querySelector('#flow-note-copy');
 
 function canPreviewStep(page) {
   if (page==='offer' || page==='pair') return state.brands.length>0;
@@ -1017,6 +1042,58 @@ function previewStep(page) {
   if (page==='repeat') return afterPairing();
   if (page==='remote' && state.page==='repeat') return dismissOffer();
   navigate(page);
+}
+
+function flowNote() {
+  switch (state.page) {
+    case 'terms':
+    case 'tracking':
+      return ['First open', 'Accept the terms and make a tracking choice to start onboarding.'];
+    case 'intro':
+    case 'groupShot':
+      return ['See what BT Cam does', 'These screens show how you can use your phone as a camera remote. Pairing comes later.'];
+    case 'account':
+      return ['Choose how to continue', 'Sign in or continue as a guest. Both options lead to the brand picker.'];
+    case 'brands':
+      return ['Why choose your brands?', 'Your choices determine the first offer. One brand shows its own plan. Two or more show All Cameras.'];
+    case 'offer':
+      if (offerName()===allCameras) {
+        return ['Why All Cameras appears first', 'You selected more than one brand. Tap × to see plans for a single brand.'];
+      }
+      return ['Why you see this offer', 'You selected '+offerName()+'. Choose a plan, start the trial if available, or tap × to pair first.'];
+    case 'individual':
+      return ['You skipped All Cameras', 'Choose a brand to see its monthly and lifetime plans. Tap × again to choose which camera to pair.'];
+    case 'pairChoice':
+      return state.cameras.length
+        ? ['Pair another camera', 'Choose the brand of the next camera, including a brand you already paired.']
+        : ['Pair one camera first', 'Choose one of your selected brands. You can add more cameras later in Manage Cameras.'];
+    case 'pair':
+      return ['Pair your '+state.pairBrand+' camera', 'Tap Connect camera. BT Cam asks for Bluetooth permission if it needs it.'];
+    case 'bluetooth':
+    case 'failed':
+      return ['Bluetooth for pairing', 'Allow Bluetooth so BT Cam can find your camera. If you decline, you can try again.'];
+    case 'search':
+    case 'connected':
+      return ['After the camera connects', 'A trial or plan that covers this camera opens the remote. Otherwise, you see an offer.'];
+    case 'repeat':
+      if (state.trialStatus==='expired') {
+        return ['Your trial ended', 'The camera you opened needs paid access. You can buy a plan or close the offer with ×.'];
+      }
+      return ['Why the offer appears again', 'You paired a '+state.pairBrand+' camera that needs access. This offer covers that brand.'];
+    case 'remote':
+      if (state.trialStatus==='active') {
+        return ['Your trial covers this camera', 'You can use the remote now and add other supported brands during the trial.'];
+      }
+      if (state.purchases.includes(allCameras)) {
+        return ['All Cameras is active', 'You can use this remote and add cameras from other supported brands.'];
+      }
+      if (paidCoverage(state.pairBrand)) {
+        return ['Your '+state.pairBrand+' plan is active', 'The same plan covers other supported '+state.pairBrand+' cameras you pair.'];
+      }
+      return ['Try the remote', 'Preview the remote for your paired camera. You can add more in Manage Cameras.'];
+    default:
+      return ['Manage your cameras', 'Open a paired camera or tap + in Manage Cameras to pair another one.'];
+  }
 }
 
 function updateFlowReview(current) {
@@ -1042,6 +1119,9 @@ function updateFlowReview(current) {
       : paidCoverage(state.pairBrand) ? 'Camera covered by a paid plan' : 'Remote preview';
     outcome.textContent = 'After pairing · '+reason;
   }
+  const [title, copy] = flowNote();
+  if (flowNoteTitle.textContent!==title) flowNoteTitle.textContent = title;
+  if (flowNoteCopy.textContent!==copy) flowNoteCopy.textContent = copy;
 }
 
 const onboardingSteps = {
