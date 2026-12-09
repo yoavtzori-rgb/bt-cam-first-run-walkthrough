@@ -388,19 +388,27 @@ h2 { font-size: 33px; }
 }
 .paywall-benefits li {display:flex;gap:8px}
 .paywall-benefits li::before {content:'✓';font-weight:750}
-.paywall-trial {
+.paywall-trial,
+.paywall-buy {
   width:100%;
   min-height:clamp(42px,6.4dvh,52px);
   border-radius:12px;
   font-weight:700;
 }
+.paywall-secondary {
+  min-height:38px;
+  margin-top:6px;
+  background:transparent;
+  color:inherit;
+}
+.paywall-secondary:hover {background:var(--phone-panel)}
 .paywall-trial-copy,.paywall-renewal {text-align:center;color:var(--dim);font-size:12px;margin:6px 0 0}
 .paywall-content h3 {font-size:16px;margin:0 0 8px}
 .paywall-products {display:grid;gap:7px}
 .paywall-product {
-  display:flex;
+  display:grid;
+  grid-template-columns:auto minmax(0,1fr) auto;
   align-items:center;
-  justify-content:space-between;
   width:100%;
   gap:8px;
   min-height:clamp(41px,6.3dvh,50px);
@@ -409,8 +417,18 @@ h2 { font-size: 33px; }
   border-radius:11px;
   text-align:left;
   background:var(--phone-panel);
+  cursor:pointer;
 }
-.paywall-product:hover,.paywall-product:focus-visible {border-color:var(--phone-amber);background:#272116}
+.paywall-product input {
+  margin:0;
+  accent-color:var(--phone-amber);
+  cursor:pointer;
+}
+.paywall-product:has(input:checked) {
+  border-color:var(--phone-amber);
+  background:#272116;
+}
+.paywall-product:hover {border-color:var(--phone-amber)}
 .paywall-product-name {font-size:14px;font-weight:670}
 .paywall-product-cost {white-space:nowrap;text-align:right;font-size:13px}
 .paywall-product-price {font-weight:650}
@@ -451,7 +469,12 @@ h2 { font-size: 33px; }
   color:var(--phone-text);
 }
 .device .statusbar i {background:#07080a}
-.device .primary,.device .paywall-trial {background:var(--phone-amber);color:#211708}
+.device .primary,
+.device .paywall-cta {
+  background:var(--phone-amber);
+  color:#211708;
+}
+.device .paywall-cta:hover {background:#ffc055}
 .device .secondary,.device .switcher,.device .device-row,.device .camera-entry {
   background:var(--phone-panel);
   color:var(--phone-text);
@@ -537,12 +560,19 @@ h2 { font-size: 33px; }
   .paywall-actions {padding-top:8px}
 }
 @media (max-height:700px) {
-  .paywall-top {min-height:42px}
-  .paywall-hero {height:clamp(56px,11dvh,80px)}
-  .paywall-without-trial .paywall-hero {height:clamp(82px,16dvh,112px)}
-  .paywall-brand-row {gap:4px;padding-bottom:3px}
-  .paywall-brand-row .brand-mark {height:13px}
+  .paywall-top {min-height:40px}
+  .paywall-hero {height:clamp(46px,8.7dvh,64px)}
+  .paywall-without-trial .paywall-hero {height:clamp(72px,14dvh,96px)}
+  .paywall-brand-row {gap:3px;padding-bottom:2px}
+  .paywall-brand-row .brand-mark {height:12px}
+  .paywall-content {padding-top:5px}
+  .paywall-content h2 {font-size:24px;line-height:1.06;margin-bottom:6px}
+  .paywall-content h3 {margin-bottom:5px}
+  .paywall-benefits {gap:3px;margin-bottom:7px}
+  .paywall-trial-copy,.paywall-renewal {margin-top:4px}
   .paywall-actions {padding-top:4px}
+  .paywall-product-name {font-size:13px}
+  .paywall-secondary {margin-top:2px}
 }
 .pair-hero {
   display:block;
@@ -630,22 +660,22 @@ h2 { font-size: 33px; }
 <section class="stage" id="phone-preview" aria-label="Simulated BT Cam app">
 <div class="review-tools">
   <details id="scenario-menu" class="scenario-menu">
-    <summary>Test a scenario</summary>
+    <summary>Test access scenarios</summary>
     <div class="scenario-list">
-      <button data-action="scenario" data-value="onboarding">
-        <strong>Start onboarding</strong><small>Run the full flow from first open</small>
+      <button data-action="scenario" data-value="no-plan">
+        <strong>No plan yet</strong><small>See the All Cameras offer for Canon and Sony</small>
       </button>
-      <button data-action="scenario" data-value="skip-all">
-        <strong>Skip All Cameras</strong><small>Close the offer, then pair Canon for the brand offer</small>
+      <button data-action="scenario" data-value="owns-canon">
+        <strong>Owns a Canon plan</strong><small>Add another Canon or see the offer for Sony</small>
       </button>
-      <button data-action="scenario" data-value="start-trial">
-        <strong>Start trial</strong><small>Pair Canon on an active trial and add Sony later</small>
+      <button data-action="scenario" data-value="owns-all">
+        <strong>Owns All Cameras</strong><small>Add a Sony and open its remote</small>
       </button>
-      <button data-action="scenario" data-value="end-trial">
-        <strong>End trial</strong><small>See the paid plans after a trial ends</small>
+      <button data-action="scenario" data-value="trial-active">
+        <strong>On a free trial</strong><small>Add any supported brand and use its remote</small>
       </button>
-      <button data-action="scenario" data-value="add-camera">
-        <strong>Add another camera</strong><small>Open Manage Cameras with one Canon already paired</small>
+      <button data-action="scenario" data-value="trial-ended">
+        <strong>Free trial ended</strong><small>See paid plans for a paired camera</small>
       </button>
     </div>
   </details>
@@ -717,7 +747,7 @@ function initial(preset = 'new') {
   return {
     page:'terms', agreed:false, tracking:'', account:'', bluetooth:'',
     cameras:[], brands:[], pairChoices:[], pairBrand:'', model:'', cameraId:'',
-    captureCount:0, notice:'', termsOpen:false,
+    captureCount:0, notice:'', termsOpen:false, selectedPlan:'monthly',
     preset, trialStatus, purchases:[], allCamerasDeclined:false, feedback:''
   };
 }
@@ -737,7 +767,8 @@ function body(content) { return '<div class="screen-body">'+content+'</div>'; }
 function photoHero() { return '<img class="hero" alt="Photographer with a camera on a tripod" src="'+catalog.hero+'">'; }
 function firstOffer() { return state.brands.length > 1 ? allCameras : state.brands[0]; }
 function offerName() {
-  const needsBrandOffer = state.allCamerasDeclined || !state.brands.includes(state.pairBrand);
+  const addingBrandToPaidPlan = state.cameras.length>1 && state.purchases.length>0;
+  const needsBrandOffer = addingBrandToPaidPlan || state.allCamerasDeclined || !state.brands.includes(state.pairBrand);
   return state.page==='repeat' && needsBrandOffer ? state.pairBrand : firstOffer();
 }
 function paidCoverage(brand) {
@@ -766,6 +797,7 @@ function navigate(page) {
   clearTimeout(pairingTimer);
   state.page = page;
   state.notice = '';
+  state.selectedPlan = 'monthly';
   render(true);
 }
 function reset(access) {
@@ -825,6 +857,14 @@ function trialAvailable() {
   return state.trialStatus==='eligible';
 }
 
+function purchaseLabel(plan) {
+  return plan.id==='monthly' ? 'Subscribe for '+plan.price+' / month' : 'Buy lifetime for '+plan.price;
+}
+
+function billingNote(plan) {
+  return plan.id==='monthly' ? 'Monthly renews unless canceled.' : 'One-time payment.';
+}
+
 function priceNote() {
   return '<details><summary>Offer details for review</summary><div class="small"><p>'+
     'Example prices in euros from the BT Cam website. The trial covers all supported brands for 7 days and ends without automatically starting a paid plan. Purchases are simulated.'+
@@ -843,17 +883,20 @@ function offerScreen() {
     ? ['Control all supported camera brands', 'Use one app for your whole kit']
     : ['Trigger the shutter on supported '+name+' cameras', 'Control your camera from your phone'];
   const trial = showsTrial ?
-    btn('Start free 7-day trial','start-trial','paywall-trial')+
+    btn('Start free 7-day trial','start-trial','paywall-trial paywall-cta')+
     '<p class="paywall-trial-copy">Try all supported brands. No automatic charge.</p>' : '';
   const offerNote = state.page==='repeat' && (state.allCamerasDeclined || state.trialStatus==='expired')
     ? '<p class="paywall-context">'+(state.trialStatus==='expired'
       ? 'Your free trial has ended.' : 'Start with a plan for the camera you just paired.')+'</p>'
     : '';
-  const options = paidOptions().map(option =>
-    btn('<span class="paywall-product-name">'+escapeHtml(option.label)+'</span>'+
+  const plans = paidOptions();
+  const selected = plans.find(plan => plan.id===state.selectedPlan);
+  const options = plans.map(option =>
+    '<label class="paywall-product"><input type="radio" name="offer-plan" value="'+option.id+'"'+
+      (option.id===state.selectedPlan?' checked':'')+'>'+
+      '<span class="paywall-product-name">'+escapeHtml(option.label)+'</span>'+
       '<span class="paywall-product-cost" dir="ltr"><span class="paywall-product-price">'+option.price+
-      '</span> <span class="offer-billing">'+option.billing+'</span></span>',
-      'purchase','paywall-product',option.id)
+      '</span> <span class="offer-billing">'+option.billing+'</span></span></label>'
   ).join('');
   return '<div class="paywall-layout'+(showsTrial?'':' paywall-without-trial')+'"><header class="paywall-top"><img src="'+catalog.icon+'" alt=""><b>'+
     (coversAll?'BT CAM ALL CAMERAS':'BT CAM FOR '+escapeHtml(name.toUpperCase()))+'</b>'+
@@ -861,9 +904,11 @@ function offerScreen() {
     '<div class="paywall-hero"><img src="'+image+'" alt="Camera equipment"></div>'+logos+
     '<div class="paywall-content"><h2>'+(coversAll?'One remote for your whole camera kit.':'Your '+escapeHtml(name)+' remote.')+'</h2>'+
     offerNote+'<ul class="paywall-benefits">'+benefits.map(benefit=>'<li>'+escapeHtml(benefit)+'</li>').join('')+'</ul>'+
-    '<h3>'+escapeHtml(name)+' access</h3><div class="paywall-products">'+options+'</div>'+
-    '<p class="paywall-renewal">Monthly renews unless canceled.</p>'+
-    '<div class="paywall-actions">'+trial+btn('Restore purchases','restore','link restore')+'</div>'+
+    '<h3 id="offer-plans">'+escapeHtml(name)+' access</h3><div class="paywall-products" role="radiogroup" aria-labelledby="offer-plans">'+options+'</div>'+
+    '<p class="paywall-renewal">'+billingNote(selected)+'</p>'+
+    '<div class="paywall-actions">'+trial+
+    btn(purchaseLabel(selected),'purchase',showsTrial?'paywall-buy paywall-secondary':'paywall-buy paywall-cta')+
+    btn('Restore purchases','restore','link restore')+'</div>'+
     (state.notice?'<p class="small" role="status">'+state.notice+'</p>':'')+'</div></div>';
 }
 function choosePairBrand(brand) {
@@ -1004,11 +1049,11 @@ const flowAccess = document.querySelector('#flow-access');
 const flowSteps = [...document.querySelectorAll('#flow-steps button')];
 const scenarioMenu = document.querySelector('#scenario-menu');
 const scenarios = {
-  onboarding: {page:'terms', access:'new', brands:['Canon']},
-  'skip-all': {page:'offer', access:'new', brands:['Canon','Sony']},
-  'start-trial': {page:'pair', access:'trial', brands:['Canon','Sony']},
-  'end-trial': {page:'remote', access:'trial', brands:['Canon','Sony']},
-  'add-camera': {page:'manage', access:'owned', brands:['Canon']}
+  'no-plan': {page:'offer', access:'new'},
+  'owns-canon': {page:'manage', access:'owned-first'},
+  'owns-all': {page:'manage', access:'owned-all'},
+  'trial-active': {page:'manage', access:'trial'},
+  'trial-ended': {page:'remote', access:'trial'}
 };
 let reviewBrands = ['Canon'];
 flowOffer.innerHTML = Object.keys(catalog.brands)
@@ -1058,12 +1103,12 @@ function setReviewAccess(access) {
 
 function openScenario(name) {
   if (!Object.hasOwn(scenarios,name)) return;
-  const {page, access, brands} = scenarios[name];
-  reviewBrands = brands.slice();
+  const {page, access} = scenarios[name];
+  reviewBrands = ['Canon','Sony'];
   setReviewAccess(access);
   scenarioMenu.open = false;
   previewStep(page,true);
-  if (name==='end-trial') endTrial();
+  if (name==='trial-ended') endTrial();
 }
 
 function previewPairing() {
@@ -1209,12 +1254,13 @@ function act(action,value) {
       finishOffer();
       break;
     case 'end-trial': endTrial(); break;
-    case 'purchase':
+    case 'purchase': {
       if (!['offer','repeat'].includes(state.page)) break;
-      if (!paidOptions().some(option => option.id===value)) break;
+      if (!paidOptions().some(option => option.id===state.selectedPlan)) break;
       state.purchases.push(offerName());
       finishOffer();
       break;
+    }
     case 'restore': state.notice='No previous purchase found for this simulated user.'; render(); break;
     case 'dismiss': dismissOffer(); break;
     case 'choose-pair':
@@ -1263,6 +1309,14 @@ document.addEventListener('click',event=>{
   const button=event.target.closest('[data-action]');
   if (!button || button.disabled) return;
   act(button.dataset.action, button.dataset.value);
+});
+screen.addEventListener('change',event=>{
+  if (!event.target.matches('input[name="offer-plan"]')) return;
+  const selected = paidOptions().find(plan => plan.id===event.target.value);
+  if (!selected) return;
+  state.selectedPlan = selected.id;
+  screen.querySelector('.paywall-buy').textContent = purchaseLabel(selected);
+  screen.querySelector('.paywall-renewal').textContent = billingNote(selected);
 });
 scenarioMenu.addEventListener('keydown',event=>{
   if (event.key!=='Escape' || !scenarioMenu.open) return;
