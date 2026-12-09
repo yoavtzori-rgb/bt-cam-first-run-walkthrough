@@ -339,6 +339,11 @@ h2 { font-size: 33px; }
   margin:0 0 clamp(9px,2dvh,16px);
 }
 .paywall-context {margin:-3px 0 10px;color:var(--dim);font-size:12px}
+.paywall-scope {
+  margin:0 0 clamp(10px,2.7dvh,23px);
+  color:var(--dim);
+  font-size:14px;
+}
 .paywall-benefits {
   display:grid;
   gap:5px;
@@ -536,7 +541,7 @@ h2 { font-size: 33px; }
   .paywall-without-trial .paywall-hero {height:clamp(90px,18dvh,130px)}
   .paywall-content {padding-block:8px 4px}
   .paywall-content h2 {font-size:clamp(22px,4dvh,28px);margin-bottom:8px}
-  .paywall-benefits {margin-bottom:10px}
+  .paywall-benefits,.paywall-scope {margin-bottom:10px}
   .paywall-actions {padding-top:8px}
 }
 @media (max-height:700px) {
@@ -814,27 +819,32 @@ function offerPlanHeading(name) {
   const options = individualBrands().map(brand =>
     '<option'+(brand===name?' selected':'')+'>'+escapeHtml(brand)+'</option>'
   ).join('');
-  return '<div class="paywall-brand-picker"><label for="offer-brand">Camera brand</label>'+
+  return '<div class="paywall-brand-picker"><label for="offer-brand">Brand to unlock</label>'+
     '<select id="offer-brand">'+options+'</select></div>';
 }
 
 function offerScreen() {
   const name = offerName();
   const coversAll = name===allCameras;
+  const choosingBrand = state.page==='individual';
   const showsTrial = trialAvailable();
   const image = coversAll ? catalog.allCamerasHero : name==='Canon' ? catalog.canonHero : catalog.brandHero;
   const logos = coversAll ? '<div class="paywall-brand-row">'+
     Object.keys(catalog.brands).map(brand => '<img class="brand-mark" src="'+catalog.logos[brand]+'" alt="'+escapeHtml(brand)+'">').join('')+
     '</div>' : '';
-  const benefits = coversAll
-    ? ['Control all supported camera brands', 'Use one app for your whole kit']
-    : ['Trigger the shutter on supported '+name+' cameras', 'Control your camera from your phone'];
+  const heading = choosingBrand ? 'Only need one brand?'
+    : coversAll ? 'One remote for your whole camera kit.' : 'Your '+escapeHtml(name)+' remote.';
+  const coverage = coversAll
+    ? '<ul class="paywall-benefits"><li>Control all supported camera brands</li><li>Use one app for your whole kit</li></ul>'
+    : '<p class="paywall-scope">'+(choosingBrand
+      ? 'Your paid plan covers only the brand you choose.'
+      : 'Paid plans cover supported '+escapeHtml(name)+' cameras only.')+'</p>';
   const trial = showsTrial ?
     btn('Start free 7-day trial','start-trial','paywall-trial paywall-cta')+
-    '<p class="paywall-trial-copy">Try all supported brands. No automatic charge.</p>' : '';
-  const offerNote = state.page==='repeat' && (state.allCamerasDeclined || state.trialStatus==='expired')
-    ? '<p class="paywall-context">'+(state.trialStatus==='expired'
-      ? 'Your free trial has ended.' : 'Start with a plan for the camera you just paired.')+'</p>'
+    '<p class="paywall-trial-copy">'+(coversAll?'Try':'Trial covers')+
+    ' all supported brands. No automatic charge.</p>' : '';
+  const offerNote = state.page==='repeat' && state.trialStatus==='expired'
+    ? '<p class="paywall-context">Your free trial has ended.</p>'
     : '';
   const plans = paidOptions();
   const selected = plans.find(plan => plan.id===state.selectedPlan);
@@ -849,8 +859,8 @@ function offerScreen() {
     (coversAll?'BT CAM ALL CAMERAS':'BT CAM FOR '+escapeHtml(name.toUpperCase()))+'</b>'+
     '<button class="offer-close" data-action="dismiss" aria-label="Close offer"><span aria-hidden="true">×</span></button></header>'+
     '<div class="paywall-hero"><img src="'+image+'" alt="Camera equipment"></div>'+logos+
-    '<div class="paywall-content"><h2>'+(coversAll?'One remote for your whole camera kit.':'Your '+escapeHtml(name)+' remote.')+'</h2>'+
-    offerNote+'<ul class="paywall-benefits">'+benefits.map(benefit=>'<li>'+escapeHtml(benefit)+'</li>').join('')+'</ul>'+
+    '<div class="paywall-content"><h2>'+heading+'</h2>'+
+    offerNote+coverage+
     offerPlanHeading(name)+'<div class="paywall-products" role="radiogroup" aria-label="'+escapeHtml(name)+' plans">'+options+'</div>'+
     '<p class="paywall-renewal">'+billingNote(selected)+'</p>'+
     '<div class="paywall-actions">'+trial+
