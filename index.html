@@ -251,11 +251,9 @@ h2 { font-size: 33px; }
   color:var(--dim);
   font-size:12px;
 }
-#flow-steps button:hover {border-color:var(--green)}
+#flow-steps button:hover:not(:disabled) {border-color:var(--green)}
 #flow-steps button[aria-current=step] {background:var(--ink);color:white;border-color:var(--ink)}
 #flow-steps button[aria-current=step]::before {background:#ffffff28;color:white}
-.flow-options label {display:block;margin-bottom:4px;font-weight:650}
-.flow-options select {width:100%;min-height:40px;margin-bottom:10px;padding:7px 10px}
 .stage {grid-area:phone;position:sticky;top:16px}
 .stage .device {height:min(844px,calc(100dvh - 76px))}
 .review-tools {
@@ -266,52 +264,16 @@ h2 { font-size: 33px; }
   gap:12px;
   margin-bottom:6px;
 }
-.scenario-menu {position:relative;margin:0;border:0;z-index:3}
-.scenario-menu summary {
-  display:flex;
-  align-items:center;
-  gap:8px;
+.review-restart {
   min-height:36px;
   padding:6px 11px;
   border:1px solid var(--line);
   border-radius:8px;
   background:#fffefa;
   font-size:13px;
+  font-weight:650;
 }
-.scenario-menu summary::after {
-  content:'';
-  width:6px;
-  height:6px;
-  border-right:1.5px solid currentColor;
-  border-bottom:1.5px solid currentColor;
-  transform:translateY(-2px) rotate(45deg);
-}
-.scenario-menu[open] summary::after {transform:translateY(2px) rotate(225deg)}
-.scenario-list {
-  position:absolute;
-  top:calc(100% + 5px);
-  right:0;
-  width:min(290px,calc(100vw - 36px));
-  max-height:calc(100dvh - 70px);
-  overflow-y:auto;
-  padding:4px;
-  border:1px solid var(--line);
-  border-radius:12px;
-  background:#fffefa;
-  box-shadow:0 6px 24px #20272428;
-}
-.scenario-list button {
-  display:grid;
-  gap:3px;
-  width:100%;
-  min-height:50px;
-  padding:8px 10px;
-  border-radius:8px;
-  background:transparent;
-  text-align:left;
-}
-.scenario-list button:hover,.scenario-list button:focus-visible {background:#edf0e9}
-.scenario-list small {color:var(--dim);font-size:12px}
+.review-restart:hover {border-color:var(--green)}
 .review-return {display:none}
 @media (max-width: 650px) {
   .workspace {
@@ -323,7 +285,6 @@ h2 { font-size: 33px; }
   }
   .stage {position:static}
   .review-tools {justify-content:space-between}
-  .scenario-list {left:0;right:auto}
   .review-return {display:inline-block;color:var(--green);font-size:13px;font-weight:650;padding:7px 2px}
   .device {border:4px solid #242a27;border-radius:28px}
 }
@@ -659,26 +620,7 @@ h2 { font-size: 33px; }
 <main class="workspace">
 <section class="stage" id="phone-preview" aria-label="Simulated BT Cam app">
 <div class="review-tools">
-  <details id="scenario-menu" class="scenario-menu">
-    <summary>Test access scenarios</summary>
-    <div class="scenario-list">
-      <button data-action="scenario" data-value="no-plan">
-        <strong>No plan yet</strong><small>See the All Cameras offer for Canon and Sony</small>
-      </button>
-      <button data-action="scenario" data-value="owns-canon">
-        <strong>Owns a Canon plan</strong><small>Add another Canon or see the offer for Sony</small>
-      </button>
-      <button data-action="scenario" data-value="owns-all">
-        <strong>Owns All Cameras</strong><small>Add a Sony and open its remote</small>
-      </button>
-      <button data-action="scenario" data-value="trial-active">
-        <strong>On a free trial</strong><small>Add any supported brand and use its remote</small>
-      </button>
-      <button data-action="scenario" data-value="trial-ended">
-        <strong>Free trial ended</strong><small>See paid plans for a paired camera</small>
-      </button>
-    </div>
-  </details>
+  <button class="review-restart" data-action="restart">Restart demo</button>
   <a class="review-return" href="#flow-review">All steps</a>
 </div>
 <div class="device"><div class="statusbar" aria-hidden="true"><span>9:41</span><i></i><span class="indicators"><svg aria-hidden="true" width="51" height="13" viewBox="0 0 51 13" fill="currentColor"><path d="M0 9h3v3H0zm4-2h3v5H4zm4-3h3v8H8zm4-3h3v11h-3zM18 4q6-6 13 0l-2 2q-5-4-9 0zm3 3q4-4 8 0l-2 2q-2-2-4 0zm3 3h3l-1.5 2z"/><rect x="34" y="2" width="15" height="9" rx="2" fill="none" stroke="currentColor"/><rect x="36" y="4" width="11" height="5" rx="1"/><path d="M50 5h1v3h-1z"/></svg></span></div><div class="toolbar"><button hidden id="camera-navigation"></button><div class="app-brand"><img id="icon" alt=""><b>BT Cam</b></div><button id="review-open" aria-haspopup="dialog" aria-label="Open review menu">•••</button></div><div class="progress"><i id="bar"></i></div>
@@ -702,31 +644,13 @@ h2 { font-size: 33px; }
       <li><button data-action="preview-step" data-value="manage">Manage Cameras</button></li>
     </ol>
   </nav>
-  <details class="flow-options">
-    <summary>Other brands and access</summary>
-    <label for="flow-offer">Preview a different brand</label>
-    <select id="flow-offer"></select>
-    <label for="flow-access">Starting access</label>
-    <select id="flow-access">
-      <option value="new">New user</option>
-      <option value="owned">Already owns the matching plan</option>
-      <option value="owned-first">Owns only the first selected brand</option>
-      <option value="owned-all">Already owns All Cameras</option>
-      <option value="trial">Active trial</option>
-      <option value="used">Trial already used</option>
-    </select>
-    <button class="link" data-action="end-trial" hidden>Simulate trial ending</button>
-  </details>
+  <button class="link" data-action="end-trial" hidden>Simulate trial ending</button>
 </aside>
 <dialog id="review-dialog" class="review" aria-label="Walkthrough review"><div class="sheet-head"><b>Walkthrough review</b><button id="review-close">Done</button></div><p class="eyebrow">FIRST RUN WALKTHROUGH</p><h1>Onboarding and<br>the first offer</h1>
 <p class="sub">Review the screen order and offer timing. All actions are simulated.</p>
 <nav aria-label="Flow progress"><ol id="rail"></ol></nav>
 <div id="route"></div><div id="offer-review"></div>
-<details id="settings"><summary>Review settings</summary><div class="settings-body">
-<label for="preset">Starting access</label><select id="preset"><option value="new">New user</option><option value="owned">Already owns the matching plan</option><option value="owned-first">Owns only the first selected brand</option><option value="owned-all">Already owns All Cameras</option><option value="trial">Active trial</option><option value="used">Trial already used</option></select>
-<button class="secondary" data-action="apply">Restart with this access</button>
 <details><summary>Offer and layout references</summary><div class="small" id="sources"></div></details>
-</div></details>
 <button class="secondary" data-action="end-trial" hidden>Simulate trial ending</button>
 <button class="secondary restart" data-action="restart">Return to start (testing only)</button></dialog></main>
 <dialog id="att" aria-labelledby="att-title" aria-describedby="att-copy"><div class="system-copy"><img id="att-icon" alt=""><h3 id="att-title">Allow “BT Cam” to track your activity across other companies’ apps and websites?</h3><p id="att-copy">This helps us understand which ads bring people to BT Cam.</p></div><button data-action="tracking" data-value="declined">Ask App Not to Track</button><button data-action="tracking" data-value="allowed">Allow</button></dialog>
@@ -741,14 +665,13 @@ const phaseOf = {
 const allCameras = 'All Cameras';
 const brandPrices = {monthly:'€4.99', lifetime:'€24.99'};
 const allCamerasPrices = {monthly:'€19.99', lifetime:'€79.99'};
-const trialLabels = {eligible:'Available', active:'Active', used:'Already used', expired:'Ended'};
-function initial(preset = 'new') {
-  const trialStatus = preset==='trial' ? 'active' : preset==='new' ? 'eligible' : 'used';
+const trialLabels = {eligible:'Available', active:'Active', expired:'Ended'};
+function initial() {
   return {
     page:'terms', agreed:false, tracking:'', account:'', bluetooth:'',
     cameras:[], brands:[], pairChoices:[], pairBrand:'', model:'', cameraId:'',
     captureCount:0, notice:'', termsOpen:false, selectedPlan:'monthly',
-    preset, trialStatus, purchases:[], allCamerasDeclined:false, feedback:''
+    trialStatus:'eligible', purchases:[], allCamerasDeclined:false, feedback:''
   };
 }
 let state = initial();
@@ -777,16 +700,8 @@ function paidCoverage(brand) {
 function hasAccess(brand) {
   return state.trialStatus==='active' || paidCoverage(brand);
 }
-function loadPresetPurchase() {
-  if (state.preset==='owned') state.purchases = [firstOffer()];
-  if (state.preset==='owned-first') state.purchases = [state.brands[0]];
-  if (state.preset==='owned-all') state.purchases = [allCameras];
-  state.preset = '';
-}
 function showFirstOffer() {
   if (!state.brands.length) return;
-  reviewBrands = state.brands.slice();
-  loadPresetPurchase();
   if (state.brands.every(hasAccess)) enterPairing();
   else navigate('offer');
 }
@@ -800,11 +715,10 @@ function navigate(page) {
   state.selectedPlan = 'monthly';
   render(true);
 }
-function reset(access) {
+function reset() {
   clearTimeout(pairingTimer);
   if (reviewDialog.open) reviewDialog.close();
-  state = initial(access);
-  setReviewAccess(access);
+  state = initial();
   render(true);
 }
 function termsScreen() {
@@ -1044,92 +958,31 @@ screen.addEventListener('pointerup',event=>{
   else if(state.page==='drawer' && dx<0) navigate('discovered');
 });
 
-const flowOffer = document.querySelector('#flow-offer');
-const flowAccess = document.querySelector('#flow-access');
 const flowSteps = [...document.querySelectorAll('#flow-steps button')];
-const scenarioMenu = document.querySelector('#scenario-menu');
-const scenarios = {
-  'no-plan': {page:'offer', access:'new'},
-  'owns-canon': {page:'manage', access:'owned-first'},
-  'owns-all': {page:'manage', access:'owned-all'},
-  'trial-active': {page:'manage', access:'trial'},
-  'trial-ended': {page:'remote', access:'trial'}
-};
-let reviewBrands = ['Canon'];
-flowOffer.innerHTML = Object.keys(catalog.brands)
-  .map(brand => '<option>'+escapeHtml(brand)+'</option>').join('');
 
-function previewStep(page, rebuild=false) {
-  if (page==='terms') {
-    reset(flowAccess.value);
-    return;
-  }
+function canPreviewStep(page) {
+  if (page==='offer' || page==='pair') return state.brands.length>0;
+  if (page==='repeat' || page==='remote') return Boolean(state.cameraId);
+  if (page==='manage') return state.cameras.length>0;
+  return true;
+}
 
-  if (!rebuild && state.brands.length) {
-    if (page==='brands') return navigate('brands');
-    if (page==='offer') return showFirstOffer();
-    if (page==='pair') return state.page==='offer' ? dismissOffer() : enterPairing();
-    if (page==='repeat' || page==='remote' || page==='manage') {
-      loadPresetPurchase();
-      if (!state.cameraId && (page!=='manage' || !state.cameras.length)) previewPairing();
-      if (page==='repeat') return afterPairing();
-      return navigate(page);
-    }
-  }
-
-  state = initial(flowAccess.value);
-  state.agreed = true;
-  state.tracking = 'declined';
-  state.account = page==='intro' || page==='account' ? '' : 'Guest';
-  state.brands = reviewBrands.slice();
-
+function previewStep(page) {
+  if (!canPreviewStep(page)) return;
   if (page==='offer') return showFirstOffer();
-  if (page==='pair') {
-    loadPresetPurchase();
-    return enterPairing();
-  }
-  if (['repeat','remote','manage'].includes(page)) {
-    loadPresetPurchase();
-    previewPairing();
-    if (page==='repeat') return afterPairing();
-  }
+  if (page==='pair') return state.page==='offer' ? dismissOffer() : enterPairing();
+  if (page==='repeat') return afterPairing();
+  if (page==='remote' && state.page==='repeat') return dismissOffer();
   navigate(page);
-}
-
-function setReviewAccess(access) {
-  flowAccess.value = access;
-  document.querySelector('#preset').value = access;
-}
-
-function openScenario(name) {
-  if (!Object.hasOwn(scenarios,name)) return;
-  const {page, access} = scenarios[name];
-  reviewBrands = ['Canon','Sony'];
-  setReviewAccess(access);
-  scenarioMenu.open = false;
-  previewStep(page,true);
-  if (name==='trial-ended') endTrial();
-}
-
-function previewPairing() {
-  choosePairBrand(state.pairBrand || state.brands[0]);
-  savePairedCamera();
-}
-
-function changePreviewPath(brands) {
-  reviewBrands = brands.slice();
-  const step = flowSteps[phaseOf[state.page]].dataset.value;
-  if (phaseOf[state.page]>=3) previewStep(step,true);
-  else updateFlowReview(phaseOf[state.page]);
 }
 
 function updateFlowReview(current) {
   flowSteps.forEach((step,index) => {
+    step.disabled = !canPreviewStep(step.dataset.value);
     if (index===current) step.setAttribute('aria-current','step');
     else step.removeAttribute('aria-current');
   });
-  const brands = state.page==='brands' ? state.brands : reviewBrands;
-  flowOffer.value = reviewBrands[0];
+  const brands = state.brands;
   let summary = 'Choose camera brands to see the matching paywall.';
   if (current>=3 && brands.length) {
     const label = brands.join(' + ');
@@ -1228,10 +1081,8 @@ function savePairedCamera() {
 
 function act(action,value) {
   switch(action) {
-    case 'scenario': openScenario(value); break;
     case 'preview-step': previewStep(value); break;
-    case 'restart': reset('new'); break;
-    case 'apply': reset(document.querySelector('#preset').value); document.querySelector('#settings').open=false; break;
+    case 'restart': reset(); break;
     case 'terms-info': state.termsOpen=!state.termsOpen; render(); break;
     case 'accept': state.agreed=true; state.promotional=value==='all'; navigate('tracking'); break;
     case 'tracking': state.tracking=value; navigate('intro'); break;
@@ -1305,7 +1156,6 @@ function act(action,value) {
   }
 }
 document.addEventListener('click',event=>{
-  if (scenarioMenu.open && !scenarioMenu.contains(event.target)) scenarioMenu.open = false;
   const button=event.target.closest('[data-action]');
   if (!button || button.disabled) return;
   act(button.dataset.action, button.dataset.value);
@@ -1317,16 +1167,6 @@ screen.addEventListener('change',event=>{
   state.selectedPlan = selected.id;
   screen.querySelector('.paywall-buy').textContent = purchaseLabel(selected);
   screen.querySelector('.paywall-renewal').textContent = billingNote(selected);
-});
-scenarioMenu.addEventListener('keydown',event=>{
-  if (event.key!=='Escape' || !scenarioMenu.open) return;
-  scenarioMenu.open = false;
-  scenarioMenu.querySelector('summary').focus();
-});
-flowOffer.addEventListener('change', () => changePreviewPath([flowOffer.value]));
-flowAccess.addEventListener('change', () => {
-  const step = flowSteps[phaseOf[state.page]].dataset.value;
-  previewStep(step,true);
 });
 const reviewDialog = document.querySelector('#review-dialog');
 document.querySelector('#review-open').addEventListener('click', () => reviewDialog.showModal());
