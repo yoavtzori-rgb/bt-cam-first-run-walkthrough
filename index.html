@@ -754,6 +754,7 @@ const phaseOf = {
   offer: 4, individual: 4, pairChoice: 5, pair: 5, bluetooth: 5, search: 5, connected: 5, failed: 5, repeat: 6, remote: 7, discovered: 7, drawer: 7, manage: 8
 };
 const offerPages = ['offer','individual','repeat'];
+const defaultPlan = 'lifetime';
 const allCameras = 'All Cameras';
 const brandPrices = {monthly:'€4.99', lifetime:'€24.99'};
 const allCamerasPrices = {monthly:'€19.99', lifetime:'€79.99'};
@@ -762,7 +763,7 @@ function initial() {
   return {
     page:'terms', agreed:false, tracking:'', account:'', bluetooth:'',
     cameras:[], brands:[], pairChoices:[], pairBrand:'', model:'', cameraId:'',
-    captureCount:0, notice:'', termsOpen:false, selectedPlan:'monthly',
+    captureCount:0, notice:'', termsOpen:false, selectedPlan:defaultPlan,
     trialStatus:'eligible', purchases:[], allCamerasDeclined:false, individualBrand:'', feedback:''
   };
 }
@@ -808,7 +809,7 @@ function navigate(page) {
   clearTimeout(pairingTimer);
   state.page = page;
   state.notice = '';
-  state.selectedPlan = 'monthly';
+  state.selectedPlan = defaultPlan;
   render(true);
 }
 function reset() {
