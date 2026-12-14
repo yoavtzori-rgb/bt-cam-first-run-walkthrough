@@ -688,6 +688,59 @@ h2 { font-size: 33px; }
   to {transform:scale(1.4);opacity:0}
 }
 @media(prefers-reduced-motion:reduce) {.pair-signal::after {animation:none}}
+.device .connection {
+  display:grid;
+  gap:clamp(8px, 1.5dvh, 14px);
+}
+.connection button {
+  display:flex;
+  align-items:center;
+  gap:13px;
+  padding:clamp(11px, 2dvh, 19px) 13px;
+  background:var(--phone-panel);
+  border:1px solid var(--phone-border);
+  border-radius:15px;
+  text-align:left;
+  font-size:17px;
+  font-weight:650;
+  line-height:1.2;
+}
+.connection button:hover {border-color:var(--phone-amber)}
+.connection small {
+  display:block;
+  color:var(--dim);
+  font-weight:400;
+  font-size:13px;
+  margin-top:4px;
+}
+.connection svg, .connection img {flex:none;width:32px;height:32px;color:var(--phone-amber)}
+.connection .forward::after {content:'›';margin-left:auto;color:var(--dim);font-size:24px}
+.connection.grid {grid-template-columns:repeat(2,minmax(0,1fr))}
+.connection.grid button {
+  justify-content:center;
+  text-align:center;
+  min-height:56px;
+  font-size:16px;
+  padding-inline:5px;
+}
+.connection [aria-pressed=true] {
+  background:#48371b;
+  border-color:var(--phone-amber);
+  box-shadow:inset 0 0 0 1px var(--phone-amber);
+}
+.connection [aria-pressed=true]::after {content:'✓';color:var(--phone-amber)}
+.device .screen-body:has(.connection) {padding:14px 17px 20px}
+.device .screen-body:has(.connection) h2 {font-size:clamp(25px,4dvh,32px);margin:0 0 18px}
+.device[data-page=equipment] .screen-body > .actions {
+  position:sticky;
+  bottom:0;
+  padding-block:12px;
+  background:var(--phone-bg);
+}
+.device[data-page=equipment] .connection button {scroll-margin-bottom:76px}
+.setup-list {padding-left:24px;line-height:1.45}
+.setup-list li {padding-left:6px;margin-bottom:16px}
+.setup-list li::marker {color:var(--phone-amber);font-weight:700}
 </style></head>
 <body>
 <main class="workspace">
@@ -718,17 +771,7 @@ h2 { font-size: 33px; }
   <p id="flow-path-summary" aria-live="polite"></p>
   <p id="flow-outcome" aria-live="polite" hidden></p>
   <nav aria-label="Jump to a screen">
-    <ol id="flow-steps">
-      <li><button data-action="preview-step" data-value="terms">First open</button></li>
-      <li><button data-action="preview-step" data-value="intro">Start onboarding</button></li>
-      <li><button data-action="preview-step" data-value="account">Sign in or continue as guest</button></li>
-      <li><button data-action="preview-step" data-value="brands">Choose camera brands</button></li>
-      <li><button data-action="preview-step" data-value="offer">First paywall after onboarding</button></li>
-      <li><button data-action="preview-step" data-value="pair">Pair a camera</button></li>
-      <li><button data-action="preview-step" data-value="repeat">After pairing</button></li>
-      <li><button data-action="preview-step" data-value="remote">Camera remote</button></li>
-      <li><button data-action="preview-step" data-value="manage">Manage Cameras</button></li>
-    </ol>
+    <ol id="flow-steps"></ol>
   </nav>
   <section class="flow-note" aria-live="polite" aria-atomic="true" aria-labelledby="flow-note-title">
     <h2 id="flow-note-title"></h2>
@@ -748,11 +791,28 @@ const catalog = JSON.parse(document.querySelector('#bundle').textContent);
 const screen = document.querySelector('#screen');
 const trackingAlert = document.querySelector('#att');
 const toolbar = document.querySelector('.device .toolbar');
-const phases = ['Consent', 'Onboarding', 'Account', 'Choose brands', 'First paywall after onboarding', 'Pair a camera', 'After pairing', 'Use the remote', 'Manage Cameras'];
-const phaseOf = {
-  terms: 0, tracking: 0, intro: 1, groupShot: 1, account: 2, brands: 3,
-  offer: 4, individual: 4, pairChoice: 5, pair: 5, bluetooth: 5, search: 5, connected: 5, failed: 5, repeat: 6, remote: 7, discovered: 7, drawer: 7, manage: 8
+const cameraSteps = [
+  ['brands','Choose camera brands'], ['offer','First paywall after onboarding'],
+  ['pair','Pair a camera'], ['repeat','After pairing'], ['remote','Camera remote'],
+  ['manage','Manage Cameras']
+];
+const phaseAlias = {
+  tracking:'terms', groupShot:'intro', individual:'offer', pairChoice:'pair',
+  bluetooth:'pair', search:'pair', connected:'pair', failed:'pair', discovered:'remote', drawer:'remote'
 };
+function reviewSteps() {
+  const steps = [
+    ['terms','First open'], ['intro','Start onboarding'], ['account','Sign in or continue as guest'],
+    ['devices','Choose a device']
+  ];
+  if (!state.device || state.device==='camera') return steps.concat(cameraSteps);
+  if (state.device==='phone') steps.push(['os','Operating system']);
+  steps.push(['equipment', selectionLabel()], ['setup','Setup instructions']);
+  return steps;
+}
+function selectionLabel() {
+  return {phone:'Phone or tablet brand',trigger:'External trigger',switcher:'ATEM model',ir:'IR compatibility'}[state.device];
+}
 const offerPages = ['offer','individual','repeat'];
 const defaultPlan = 'lifetime';
 const allCameras = 'All Cameras';
@@ -761,6 +821,7 @@ const allCamerasPrices = {monthly:'€19.99', lifetime:'€79.99'};
 const trialLabels = {eligible:'Available before pairing', active:'Active', expired:'Ended'};
 function initial() {
   return {
+    device:'', os:'', item:'',
     page:'terms', agreed:false, tracking:'', account:'', bluetooth:'',
     cameras:[], brands:[], pairChoices:[], pairBrand:'', model:'', cameraId:'',
     captureCount:0, notice:'', termsOpen:false, selectedPlan:defaultPlan,
@@ -780,7 +841,6 @@ function title(kicker,heading,body='') {
   return '<p class="kicker">'+kicker+'</p><h2>'+heading+'</h2>'+(body?'<p class="body">'+body+'</p>':'');
 }
 function body(content) { return '<div class="screen-body">'+content+'</div>'; }
-function photoHero() { return '<img class="hero" alt="Photographer with a camera on a tripod" src="'+catalog.hero+'">'; }
 function firstOffer() { return state.brands.length > 1 ? allCameras : state.brands[0]; }
 function offerName() {
   if (state.page==='individual') return state.individualBrand;
@@ -845,6 +905,136 @@ function accountScreen() {
   return body('<div class="account-identity"><img src="'+catalog.icon+'" alt=""><h2>Welcome to BT Cam</h2></div>'+
     buttons(provider('Apple',catalog.apple,'auth apple'),provider('Google',catalog.google,'auth google'),
       btn('Continue as guest','account-choice','link','Guest')));
+}
+const devices = {
+  camera: ['Camera', 'DSLR, mirrorless or action camera', 'brands'],
+  phone: ['Phone or tablet', 'Use another device as your camera', 'os'],
+  trigger: ['External trigger', 'MIOPS, NiSi or Triggertrap', 'equipment'],
+  switcher: ['Switcher', 'Blackmagic ATEM', 'equipment'],
+  ir: ['IR camera', 'Android with a built-in IR blaster', 'equipment']
+};
+const icons = {
+  camera: 'M2 7h5l2-3h6l2 3h5v13H2z M16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0',
+  phone: 'M10 20H2V3h13v4 M13 10h9v11h-9z M17 18h1',
+  trigger: 'M5 5q7-6 14 0 M8 8q4-3 8 0 M8 11h8v11H8z M12 15v1',
+  switcher: 'M2 5h20v14H2z M2 12h20 M9 5v14 M15 5v14',
+  ir: 'M2 10h10v10H2z M7 15h.1 M14 7q3 0 3 3 M14 3q7 0 7 7',
+  Android: 'M2 18a10 10 0 0 1 20 0z M7 9 4 4 M17 9l3-5 M8 14h.1 M16 14h.1'
+};
+const phoneBrands = {
+  'iOS / iPadOS': ['Apple iPhone', 'Apple iPad'],
+  Android: ['Samsung', 'Google Pixel', 'Xiaomi', 'OnePlus', 'Huawei', 'Motorola', 'OPPO', 'vivo', 'Sony', 'Other']
+};
+const equipment = {
+  trigger: ['Which trigger do you use?', ['MIOPS', 'NiSi', 'Triggertrap']],
+  switcher: ['Which ATEM do you use?', [
+    "ATEM 1 M/E Broadcast Studio 4K",
+    "ATEM 1 M/E Constellation 4K",
+    "ATEM 1 M/E Constellation HD",
+    "ATEM 2 M/E Broadcast Studio 4K",
+    "ATEM 2 M/E Constellation 4K",
+    "ATEM 2 M/E Constellation HD",
+    "ATEM 4 M/E Broadcast Studio 4K",
+    "ATEM 4 M/E Constellation 4K",
+    "ATEM 4 M/E Constellation 4K Plus",
+    "ATEM 4 M/E Constellation HD",
+    "ATEM Constellation 4K",
+    "ATEM Production Studio 4K",
+    "ATEM Constellation 8K",
+    "ATEM Constellation HD",
+    "ATEM Mini",
+    "ATEM Mini Extreme",
+    "ATEM Mini Extreme ISO",
+    "ATEM Mini Extreme ISO G2",
+    "ATEM Mini HD",
+    "ATEM Mini Pro",
+    "ATEM Mini Pro ISO",
+    "ATEM SDI",
+    "ATEM SDI Pro ISO",
+    "ATEM Television Studio 4K8",
+    "ATEM Television Studio HD",
+    "ATEM Television Studio HD8",
+    "ATEM Television Studio HD8 ISO",
+    "ATEM Television Studio Pro 4K",
+    "ATEM Television Studio Pro HD"
+  ]],
+  ir: ['Can this phone send infrared signals?', ['Yes, Android with an IR blaster', 'No or not sure']]
+};
+function forwardCard(action, key, name, subtitle) {
+  const icon = icons[key]
+    ? '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" '+
+      'stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="'+icons[key]+'"/></svg>'
+    : '<img alt="" src="'+catalog.apple+'">';
+  return btn(icon+'<span>'+name+'<small>'+subtitle+'</small></span>', action, 'forward', key);
+}
+function deviceScreen() {
+  const cards = Object.entries(devices).map(([key,[name,detail]]) =>
+    forwardCard('device',key,name,detail));
+  return body(title('','What do you want to connect?')+'<div class="connection">'+cards.join('')+'</div>');
+}
+function osScreen() {
+  return body(title('','Which operating system?','Choose the device that will take the photos.')+
+    '<div class="connection">'+forwardCard('platform','iOS / iPadOS','Apple','iOS / iPadOS')+
+    forwardCard('platform','Android','Android','Phone or tablet')+'</div>');
+}
+function selectionOptions() {
+  return state.device==='phone' ? ['Which brand is it?', phoneBrands[state.os]] : equipment[state.device];
+}
+function equipmentScreen() {
+  const [question,options] = selectionOptions();
+  const grid = ['phone','trigger'].includes(state.device);
+  const cards = options.map(option =>
+    '<button data-action="select-item" data-value="'+escapeHtml(option)+'" aria-pressed="'+
+    (state.item===option)+'">'+escapeHtml(option)+'</button>');
+  const hint = state.device==='ir' ? 'You need an Android phone with a built-in IR blaster to control an infrared camera.' : '';
+  return body(title('',question,hint)+'<div class="connection'+(grid?' grid':'')+'">'+cards.join('')+'</div>'+
+    buttons(btn('Continue','setup-next','primary','',!state.item)));
+}
+function setupDetails() {
+  const item = state.item;
+  switch (state.device) {
+    case 'phone': {
+      const android = state.os==='Android';
+      const name = item==='Other' ? 'your Android device' : 'your '+item;
+      return ['Set up '+name, 'Only the phone acting as the remote needs BT Cam.', [
+        android ? 'Open Bluetooth settings on the Android device and pair it with the remote phone.'
+          : 'On the '+item+', open Settings → Bluetooth and pair with the remote phone.',
+        'Open the built-in Camera app on the device taking photos.',
+        android ? 'Set the volume keys to take photos in camera settings, then try the remote shutter.'
+          : 'Try the remote shutter with the Camera app open.'
+      ]];
+    }
+    case 'trigger':
+      return ['Set up '+item, 'Use a shutter cable compatible with your camera.', [
+        'Connect the '+item+' trigger to the camera’s remote port.',
+        item==='Triggertrap' ? 'Plug the Mobile Dongle into the phone’s audio output.'
+          : 'Power on the trigger and follow the connection instructions for your '+item+' model.',
+        'Select the trigger in BT Cam and test the shutter.'
+      ]];
+    case 'switcher':
+      return ['Set up '+item, 'Use your switcher to control recording.', [
+        'Connect the ATEM and the device running BT Cam to the same local network.',
+        'Select the switcher in BT Cam and confirm the connection before recording.'
+      ]];
+    case 'ir':
+      if (item==='No or not sure') {
+        return ['Check your phone', 'iPhones cannot send infrared commands directly.', [
+          'Check the Android phone specifications for a built-in IR blaster.',
+          'If unavailable, choose Camera for Bluetooth or use a compatible external trigger.'
+        ]];
+      }
+      return ['Set up infrared control', 'No Bluetooth pairing is required.', [
+        'Enable infrared remote mode on your camera.',
+        'Choose the camera’s IR profile in BT Cam.',
+        'Point the phone’s IR blaster at the camera receiver and test the shutter.'
+      ]];
+  }
+}
+function setupScreen() {
+  const [heading,detail,steps] = setupDetails();
+  return body(title('',heading,detail)+'<ol class="setup-list">'+
+    steps.map(step=>'<li>'+escapeHtml(step)+'</li>').join('')+'</ol>'+
+    buttons(btn('Choose another device','change-device')));
 }
 function brandsScreen() {
   const grid = Object.keys(catalog.brands).map(brand => {
@@ -1074,11 +1264,14 @@ screen.addEventListener('pointerup',event=>{
   else if(state.page==='drawer' && dx<0) navigate('discovered');
 });
 
-const flowSteps = [...document.querySelectorAll('#flow-steps button')];
+const flowList = document.querySelector('#flow-steps');
 const flowNoteTitle = document.querySelector('#flow-note-title');
 const flowNoteCopy = document.querySelector('#flow-note-copy');
 
 function canPreviewStep(page) {
+  if (page==='brands') return state.device==='camera';
+  if (page==='equipment') return state.device!=='phone' || Boolean(state.os);
+  if (page==='setup') return Boolean(state.item);
   if (page==='offer' || page==='pair') return state.brands.length>0;
   if (page==='repeat') return Boolean(state.cameraId);
   if (page==='remote') return Boolean(state.cameraId) && hasAccess(state.pairBrand);
@@ -1105,6 +1298,16 @@ function flowNote() {
       return ['See what BT Cam does', 'These screens show how you can use your phone as a camera remote. Pairing comes later.'];
     case 'account':
       return ['Sign in before the paywall', 'Offering Apple or Google sign-in before asking users to pay can help build trust. Users can also continue as guests.'];
+    case 'devices':
+      return ['Choose a device', 'Your choice determines which setup questions appear next.'];
+    case 'os':
+      return ['Choose the other device’s OS', 'The other phone or tablet takes the photos. It does not need BT Cam installed.'];
+    case 'equipment':
+      return [selectionLabel(), state.device==='phone'
+        ? 'Your selection personalizes the setup instructions. It does not guarantee model compatibility.'
+        : 'Select an option to see setup instructions for this device.'];
+    case 'setup':
+      return ['Setup preview', 'These instructions are simulated. No hardware connection is made.'];
     case 'brands':
       return ['Why choose your brands?', 'Your choices determine the first offer. One brand shows its own plan. Two or more show All Cameras.'];
     case 'offer':
@@ -1144,14 +1347,16 @@ function flowNote() {
   }
 }
 
-function updateFlowReview(current) {
-  flowSteps.forEach((step,index) => {
-    step.disabled = !canPreviewStep(step.dataset.value);
-    if (index===current) step.setAttribute('aria-current','step');
-    else step.removeAttribute('aria-current');
-  });
+function updateFlowReview(current, phases) {
+  flowList.innerHTML = phases.map(([page,label],index) =>
+    '<li><button data-action="preview-step" data-value="'+page+'"'+
+    (canPreviewStep(page)?'':' disabled')+(index===current?' aria-current="step"':'')+'>'+label+'</button></li>'
+  ).join('');
   const brands = state.brands;
-  let summary = 'Choose camera brands to see the matching paywall.';
+  let summary = 'Choose a device to see its setup steps.';
+  if (state.device) {
+    summary = [devices[state.device][0], state.os, state.item].filter(Boolean).join(' → ');
+  }
   if (current>=3 && brands.length) {
     const label = brands.join(' + ');
     if (state.trialStatus==='active') summary = label+' · Active trial';
@@ -1175,39 +1380,56 @@ const onboardingSteps = {
   intro: 'Feature overview',
   groupShot: 'Benefit in action',
   account: 'Sign in or continue as guest',
-  brands: 'Camera brand selection'
+  devices: 'Choose a device'
 };
 const onboardingLabel = document.querySelector('#onboarding-step');
 
 function render(focus=false) {
   const pages = {terms:termsScreen,tracking:trackingScreen,intro:introScreen,groupShot:groupShotScreen,
+    devices:deviceScreen, os:osScreen, equipment:equipmentScreen, setup:setupScreen,
     account:accountScreen,brands:brandsScreen,offer:offerScreen,individual:offerScreen,pairChoice:pairChoiceScreen,pair:pairingScreen,
     bluetooth:bluetoothScreen,search:()=>pairingStatus(false),connected:()=>pairingStatus(true),failed:failedScreen,remote:remoteScreen,discovered:cameraListScreen,drawer:drawerScreen,manage:cameraListScreen,repeat:offerScreen};
   document.querySelector('.device').dataset.page = state.page;
   const onMain = state.page==='discovered';
   const onManage = state.page==='manage';
   const nav = document.querySelector('#camera-navigation');
-  nav.hidden = !onMain && !onManage && state.page!=='remote';
+  const back = {
+    devices:'account', brands:'devices', os:'devices',
+    equipment:state.device==='phone'?'os':'devices', setup:'equipment'
+  }[state.page];
+  nav.hidden = !back && !onMain && !onManage && state.page!=='remote';
   nav.textContent = onMain?'☰':'‹';
-  nav.setAttribute('aria-label',onMain?'Open menu':'Back to Discovered');
-  nav.dataset.action = onMain?'open-menu':'discovered';
+  nav.setAttribute('aria-label',back?'Back':onMain?'Open menu':'Back to Discovered');
+  nav.dataset.value = back || '';
+  nav.dataset.action = back?'preview-step':onMain?'open-menu':'discovered';
   document.querySelector('.app-brand b').textContent = onMain?'Discovered':onManage?'Manage Cameras':'BT Cam';
-  const onboardingRole = onboardingSteps[state.page];
-  onboardingLabel.hidden = !onboardingRole;
-  onboardingLabel.textContent = onboardingRole
-    ? 'Step '+(Object.keys(onboardingSteps).indexOf(state.page)+1)+' of '+Object.keys(onboardingSteps).length+' · '+onboardingRole
-    : '';
+  const steps = {...onboardingSteps};
+  if (state.device==='camera') steps.brands = 'Camera brand selection';
+  else if (state.device) {
+    if (state.device==='phone') steps.os = 'Operating system';
+    steps.equipment = selectionLabel();
+  }
+  const position = Object.keys(steps).indexOf(state.page)+1;
+  const total = position<=4 ? '' : ' of '+Object.keys(steps).length;
+  onboardingLabel.hidden = !position;
+  onboardingLabel.textContent = position ? 'Step '+position+total+' · '+steps[state.page] : '';
   screen.innerHTML = pages[state.page]();
   const showingTracking = state.page==='tracking';
   trackingAlert.hidden = !showingTracking;
   screen.toggleAttribute('inert',showingTracking);
   toolbar.toggleAttribute('inert',showingTracking);
-  const current = phaseOf[state.page];
-  updateFlowReview(current);
+  const phases = reviewSteps();
+  const current = phases.findIndex(([page])=>page===(phaseAlias[state.page] || state.page));
+  updateFlowReview(current, phases);
   document.querySelector('#bar').style.width = ((current+1)/phases.length*100)+'%';
-  document.querySelector('#rail').innerHTML = phases.map((p,i)=>'<li '+(i===current?'aria-current="step"':'')+'><i>'+
+  document.querySelector('#rail').innerHTML = phases.map(([,p],i)=>'<li '+(i===current?'aria-current="step"':'')+'><i>'+
     (i+1)+'</i>'+p+'</li>').join('');
-  const rows = [['Brands',state.brands.join(', ') || 'None selected'],['Free trial',trialLabels[state.trialStatus]]];
+  const rows = [['Device', devices[state.device]?.[0] || 'None selected']];
+  if (state.os) rows.push(['Operating system',state.os]);
+  if (state.item) rows.push([selectionLabel(),state.item]);
+  if (state.device==='camera') {
+    rows.push(['Brands',state.brands.join(', ') || 'None selected'],['Free trial',trialLabels[state.trialStatus]]);
+  }
   if (state.purchases.length) rows.push(['Purchased access',state.purchases.join(', ')]);
   if (offerPages.includes(state.page)) rows.push(['Matching offer',offerName()]);
   document.querySelector('#offer-review').innerHTML=state.brands.length?priceNote():'';
@@ -1278,7 +1500,37 @@ function act(action,value) {
     case 'account-choice':
       if (state.page!=='account' || !['Apple','Google','Guest'].includes(value)) break;
       state.account=value;
-      navigate('brands');
+      navigate('devices');
+      break;
+    case 'change-device':
+      navigate('devices');
+      break;
+    case 'device':
+      if (state.page!=='devices' || !Object.hasOwn(devices,value)) break;
+      if (state.device!==value) {
+        state.device=value;
+        state.os='';
+        state.item='';
+        state.brands=[];
+        state.individualBrand='';
+        state.allCamerasDeclined=false;
+      }
+      navigate(devices[value][2]);
+      break;
+    case 'platform':
+      if (state.page!=='os' || !Object.hasOwn(phoneBrands,value)) break;
+      if (state.os!==value) state.item='';
+      state.os=value;
+      navigate('equipment');
+      break;
+    case 'select-item':
+      if (state.page!=='equipment' || !selectionOptions()[1].includes(value)) break;
+      state.item=value;
+      render();
+      screen.querySelector('[aria-pressed="true"]').focus({preventScroll:true});
+      break;
+    case 'setup-next':
+      if (state.page==='equipment' && state.item) navigate('setup');
       break;
     case 'brand':
       state.brands=state.brands.includes(value)?state.brands.filter(b=>b!==value):[...state.brands,value];
